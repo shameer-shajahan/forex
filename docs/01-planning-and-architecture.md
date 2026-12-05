@@ -284,7 +284,7 @@ forex/                         ← repository root ("FXConvert")
 | 12 | Backend and frontend test suites | |
 | 13 | PostgreSQL production configuration (Neon) | ✅ [docs/13](13-neon-postgresql.md) |
 | 14 | Git and GitHub | ✅ |
-| 15 | Deploy: Render (API) + Vercel (React) | |
+| 15 | Deploy: Render (API) + Vercel (React) | ✅ [docs/15](15-deployment.md) |
 
 ---
 

@@ -1,5 +1,7 @@
 # FXConvert
 
+**Live:** https://frontend-chi-lake-99.vercel.app
+
 A full-stack Forex currency converter and market dashboard:
 a **Django REST Framework + PostgreSQL** backend, a **React (Vite)** frontend,
 and exchange rates from [Twelve Data](https://twelvedata.com/) (or, without an
@@ -36,14 +38,14 @@ API key, the [Frankfurter API](https://frankfurter.dev/)).
 | 12. Test suites | backend: 104 tests ✅ · frontend: next |
 | 13. PostgreSQL in production (Neon) | ✅ [docs/13](docs/13-neon-postgresql.md) |
 | 14. Git and GitHub | ✅ [github.com/shameer-shajahan/forex](https://github.com/shameer-shajahan/forex) |
-| 15. Deploy to Render + Vercel | planned (see [roadmap](docs/01-planning-and-architecture.md#10-roadmap)) |
+| 15. Deploy to Render + Vercel | ✅ [docs/15](docs/15-deployment.md) |
 
 ## Tech stack
 
 - **Backend:** Python 3.13, Django 5.2 LTS, Django REST Framework, PostgreSQL 17 (psycopg 3), Requests
 - **Exchange rates:** Twelve Data (`FX_PROVIDER=twelvedata`, the default) or Frankfurter (`FX_PROVIDER=frankfurter`)
 - **Frontend:** React 19, Vite, React Router, Axios, Lucide icons
-- **Deployment:** Render (API), Vercel (frontend), Neon (PostgreSQL) *(Phase 15)*
+- **Deployment:** Vercel (frontend, proxies `/api`), Render (API, Ohio), Neon (PostgreSQL, Ohio): see [docs/15](docs/15-deployment.md)
 
 ## Run it locally
 
