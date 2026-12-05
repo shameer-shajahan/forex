@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Coins, History, Info, LayoutGrid } from 'lucide-react'
+import { ArrowLeftRight, Coins, History, Info, LayoutGrid, Settings } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 const LINKS = [
@@ -6,6 +6,7 @@ const LINKS = [
   { to: '/convert', label: 'Converter', icon: ArrowLeftRight },
   { to: '/history', label: 'History', icon: History },
   { to: '/currencies', label: 'Currencies', icon: Coins },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 export function BrandMark() {

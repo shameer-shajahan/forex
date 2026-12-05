@@ -18,6 +18,8 @@ const rateFormat = new Intl.NumberFormat(undefined, {
 
 const countFormat = new Intl.NumberFormat()
 
+const marginFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
   month: 'short',
@@ -51,6 +53,11 @@ export function formatPercent(value) {
   return `${Number(text) > 0 ? '+' : ''}${text}%`
 }
 
+/** Office margin: "1.50" -> "1.5%", "0.00" -> "0%" */
+export function formatMargin(value) {
+  return `${marginFormat.format(value)}%`
+}
+
 /** -1, 0 or 1 for a decimal string such as "-0.04" */
 export function direction(value) {
   return Math.sign(Number(value))
@@ -64,6 +71,13 @@ export function direction(value) {
 export function parseDate(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(year, month - 1, day)
+}
+
+/** Today in the user's time zone as "YYYY-MM-DD" (what <input type="date"> uses). */
+export function todayISO() {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 /** "2026-12-06" -> "6 Dec 2026" */

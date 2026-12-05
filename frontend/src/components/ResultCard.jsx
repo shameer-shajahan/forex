@@ -1,8 +1,13 @@
 import { ArrowLeftRight } from 'lucide-react'
-import { formatAmount, formatDate, formatDateTime, formatRate } from '../utils/format.js'
+import { Link } from 'react-router-dom'
+import { formatAmount, formatDate, formatDateTime, formatMargin, formatRate } from '../utils/format.js'
 import { EmptyState } from './Feedback.jsx'
 
-/** The outcome of a conversion: converted amount, both rates and the rate's date. */
+/**
+ * The outcome of a conversion at the exchange office: what to give the
+ * customer (the market amount minus the office margin), the market amount,
+ * the office's profit, and the rates used.
+ */
 export default function ResultCard({ result }) {
   if (!result) {
     return (
@@ -13,27 +18,41 @@ export default function ResultCard({ result }) {
   }
 
   const { from_currency: from, to_currency: to } = result
+  const margin = formatMargin(result.margin_percent)
+  const noMargin = Number(result.margin_percent) === 0
 
   return (
     <div className="result" aria-live="polite">
       <p className="result-source">
-        {formatAmount(result.amount)} {from} =
+        For {formatAmount(result.amount)} {from}, give the customer
       </p>
       <p className="result-amount">
-        {formatAmount(result.converted_amount)} <span>{to}</span>
+        {formatAmount(result.amount_given)} <span>{to}</span>
       </p>
 
       <dl className="result-details">
         <div>
-          <dt>Exchange rate</dt>
+          <dt>Market amount</dt>
           <dd>
-            1 {from} = {formatRate(result.exchange_rate)} {to}
+            {formatAmount(result.converted_amount)} {to}
           </dd>
         </div>
         <div>
-          <dt>Inverse rate</dt>
+          <dt>Office profit ({margin})</dt>
           <dd>
-            1 {to} = {formatRate(result.inverse_rate)} {from}
+            {formatAmount(result.profit)} {to}
+          </dd>
+        </div>
+        <div>
+          <dt>Office rate</dt>
+          <dd>
+            1 {from} = {formatRate(result.office_rate)} {to}
+          </dd>
+        </div>
+        <div>
+          <dt>Market rate</dt>
+          <dd>
+            1 {from} = {formatRate(result.exchange_rate)} {to}
           </dd>
         </div>
         <div>
@@ -47,8 +66,14 @@ export default function ResultCard({ result }) {
       </dl>
 
       <p className="result-note">
-        Calculated from the Twelve Data mid-market rate. Banks and brokers apply their own buy and
-        sell prices, so an actual exchange will differ.
+        {noMargin ? (
+          <>
+            No office margin is set, so the customer gets the full market amount.{' '}
+            <Link to="/settings">Set a margin</Link>
+          </>
+        ) : (
+          <>The market amount uses the Twelve Data mid-market rate; the customer gets it minus your {margin} margin.</>
+        )}
       </p>
     </div>
   )

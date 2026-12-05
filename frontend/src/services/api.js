@@ -98,7 +98,14 @@ export const api = {
       }),
     ),
 
-  getHistory: ({ page = 1, pageSize = 10, fromCurrency = '', toCurrency = '' }, config) =>
+  /**
+   * Dates are "YYYY-MM-DD" days in this browser's time zone (sent along as
+   * `tz`), so "today" means today for the person looking at the screen.
+   */
+  getHistory: (
+    { page = 1, pageSize = 10, fromCurrency = '', toCurrency = '', dateFrom = '', dateTo = '' },
+    config,
+  ) =>
     data(
       client.get('/history/', {
         ...config,
@@ -107,6 +114,9 @@ export const api = {
           page_size: pageSize,
           from_currency: fromCurrency || undefined,
           to_currency: toCurrency || undefined,
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
+          tz: dateFrom || dateTo ? browserTimeZone() : undefined,
         },
       }),
     ),
@@ -114,4 +124,14 @@ export const api = {
   deleteHistory: (id) => client.delete(`/history/${id}/`),
 
   getDashboard: (config) => data(client.get('/dashboard/', config)),
+
+  getSettings: (config) => data(client.get('/settings/', config)),
+
+  updateSettings: ({ marginPercent }) =>
+    data(client.put('/settings/', { margin_percent: marginPercent })), // a string, e.g. "1.5"
+}
+
+/** e.g. "Asia/Kolkata"; undefined if the browser cannot tell (the server then uses UTC). */
+function browserTimeZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
 }

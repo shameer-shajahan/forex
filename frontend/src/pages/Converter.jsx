@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import ConverterForm from '../components/ConverterForm.jsx'
 import { ErrorMessage } from '../components/Feedback.jsx'
 import Header from '../components/Header.jsx'
 import ResultCard from '../components/ResultCard.jsx'
+import { useApi } from '../hooks/useApi.js'
 import { useCurrencies } from '../hooks/useCurrencies.js'
 import { api } from '../services/api.js'
+import { formatMargin } from '../utils/format.js'
 import { normalizeAmount, validateAmount, validatePair } from '../utils/validation.js'
 
 /** {"amount": ["msg"]} -> {"amount": "msg"} */
@@ -25,6 +27,7 @@ function initialValues(params) {
 export default function Converter() {
   const [params] = useSearchParams()
   const currencies = useCurrencies()
+  const settings = useApi((config) => api.getSettings(config), [])
   const [values, setValues] = useState(() => initialValues(params))
   const [fieldErrors, setFieldErrors] = useState({})
   const [requestError, setRequestError] = useState(null)
@@ -59,7 +62,7 @@ export default function Converter() {
     <>
       <Header
         title="Converter"
-        description="Convert an amount at the latest market rate. Every conversion is saved to your history."
+        description="Change a customer's cash at the latest market rate, minus your office margin. Every conversion is saved to the history."
       />
 
       <ErrorMessage error={currencies.error} onRetry={currencies.reload} />
@@ -68,6 +71,12 @@ export default function Converter() {
         <section className="panel" aria-labelledby="convert-title">
           <div className="panel-head">
             <h2 id="convert-title">Convert currency</h2>
+            {/* If the settings cannot be loaded, the server still applies the margin. */}
+            {settings.data && (
+              <Link to="/settings" className="tag tag-link" title="Change the office margin">
+                Office margin {formatMargin(settings.data.margin_percent)}
+              </Link>
+            )}
           </div>
           <ConverterForm
             values={values}

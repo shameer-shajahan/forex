@@ -6,6 +6,7 @@ import Converter from './pages/Converter.jsx'
 import Currencies from './pages/Currencies.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import History from './pages/History.jsx'
+import Settings from './pages/Settings.jsx'
 
 function NotFound() {
   return (
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/convert" element={<Converter />} />
           <Route path="/history" element={<History />} />
           <Route path="/currencies" element={<Currencies />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

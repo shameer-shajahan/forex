@@ -11,20 +11,20 @@ import logging
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, tzinfo
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Count, Max, QuerySet, Sum
 from django.utils import timezone
 
 from common.exceptions import ApplicationError
 
 from . import money
 from .rate_provider import RateNotAvailable, RatePoint, UpstreamBadResponse, get_rate_client
-from .models import ConversionHistory, Currency, ExchangeRateCache
+from .models import ConversionHistory, Currency, ExchangeRateCache, OfficeSettings
 
 logger = logging.getLogger(__name__)
 
@@ -195,20 +195,108 @@ def convert_currency(from_currency: str, to_currency: str, amount: Decimal, clie
 
     The converted amount is calculated from exactly the rate that is stored
     with the record, so amount x exchange_rate = converted_amount can be
-    checked for every history row.
+    checked for every history row. The office margin in force right now is
+    stored too, together with the amount it leaves for the customer.
     """
     quote = get_exchange_rate(from_currency, to_currency, client)
+    margin = OfficeSettings.load().margin_percent
     record = ConversionHistory(
         from_currency=from_currency,
         to_currency=to_currency,
         amount=amount,
         exchange_rate=quote.exchange_rate,
         converted_amount=money.convert_amount(amount, quote.exchange_rate),
+        margin_percent=margin,
+        amount_given=money.amount_to_give(amount, quote.exchange_rate, margin),
         rate_date=quote.rate_date,
     )
     record.full_clean()  # model validation: last line of defence before the DB constraints
     record.save()
     return record
+
+
+# ===========================================================================
+# Conversion history: filters and totals (exchange-office monitoring)
+# ===========================================================================
+
+
+def filter_history(
+    from_currency: str = "",
+    to_currency: str = "",
+    date_from: date | None = None,
+    date_to: date | None = None,
+    tz: tzinfo | None = None,
+) -> QuerySet[ConversionHistory]:
+    """
+    Conversions, newest first, optionally limited to a currency pair and to
+    the days date_from..date_to (both included).
+
+    Days are calendar days in `tz` (the office's time zone, sent by the
+    browser), so "today" in Kochi starts at 00:00 India time, not UTC.
+    """
+    history = ConversionHistory.objects.all()
+    if from_currency:
+        history = history.filter(from_currency=from_currency)
+    if to_currency:
+        history = history.filter(to_currency=to_currency)
+
+    zone = tz or timezone.get_current_timezone()
+    if date_from:
+        history = history.filter(created_at__gte=_start_of_day(date_from, zone))
+    if date_to:
+        history = history.filter(created_at__lt=_start_of_day(date_to + timedelta(days=1), zone))
+    return history
+
+
+def _start_of_day(day: date, zone: tzinfo) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=zone)
+
+
+@dataclass(frozen=True)
+class CurrencyTotals:
+    """Totals for one currency handed to customers."""
+
+    currency: str
+    conversions: int
+    market_amount: Decimal
+    amount_given: Decimal
+
+    @property
+    def profit(self) -> Decimal:
+        return self.market_amount - self.amount_given
+
+
+@dataclass(frozen=True)
+class HistorySummary:
+    conversions: int
+    by_currency: list[CurrencyTotals]
+
+
+def summarize_history(history: QuerySet[ConversionHistory]) -> HistorySummary:
+    """
+    Totals per currency given to customers. Profits are never added across
+    currencies: 100 INR + 5 EUR is not a meaningful number.
+    """
+    rows = (
+        history.order_by()  # drop the default ordering, or it would split the groups
+        .values("to_currency")
+        .annotate(
+            conversions=Count("id"),
+            market_amount=Sum("converted_amount"),
+            amount_given=Sum("amount_given"),
+        )
+        .order_by("-conversions", "to_currency")
+    )
+    by_currency = [
+        CurrencyTotals(
+            currency=row["to_currency"],
+            conversions=row["conversions"],
+            market_amount=row["market_amount"],
+            amount_given=row["amount_given"],
+        )
+        for row in rows
+    ]
+    return HistorySummary(conversions=sum(t.conversions for t in by_currency), by_currency=by_currency)
 
 
 # ===========================================================================

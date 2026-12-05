@@ -14,4 +14,5 @@ urlpatterns = [
     path("convert/", views.ConvertView.as_view(), name="convert"),
     path("history/", views.ConversionHistoryListView.as_view(), name="history-list"),
     path("history/<int:pk>/", views.ConversionHistoryDetailView.as_view(), name="history-detail"),
+    path("settings/", views.OfficeSettingsView.as_view(), name="office-settings"),
 ]

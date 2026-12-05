@@ -8,14 +8,17 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services
-from .models import ConversionHistory
+from .models import ConversionHistory, OfficeSettings
 from .serializers import (
     ConversionHistorySerializer,
     ConvertRequestSerializer,
     CurrencyPairSerializer,
     CurrencySerializer,
     ExchangeRateSerializer,
+    HistoryQuerySerializer,
+    HistorySummarySerializer,
     MajorPairSerializer,
+    OfficeSettingsSerializer,
     RateHistoryQuerySerializer,
     RateHistorySerializer,
 )
@@ -71,19 +74,27 @@ class ConvertView(APIView):
 class ConversionHistoryListView(generics.ListAPIView):
     """
     GET /api/history/?page=1&page_size=10&from_currency=USD&to_currency=AED
+                     &date_from=2026-12-01&date_to=2026-12-06&tz=Asia/Kolkata
 
-    Paginated conversion history, newest first, optionally filtered by currency.
+    Paginated conversion history, newest first, optionally filtered by
+    currency and by date. Besides the usual page fields, the response has a
+    "summary": the number of conversions and the amounts given and profit
+    per currency, for *all* matching conversions (not just this page).
     """
 
     serializer_class = ConversionHistorySerializer
 
     def get_queryset(self):
-        queryset = ConversionHistory.objects.all()
-        for field in ("from_currency", "to_currency"):
-            value = self.request.query_params.get(field, "").strip().upper()
-            if value:
-                queryset = queryset.filter(**{field: value})
-        return queryset
+        query = HistoryQuerySerializer(data=self.request.query_params)
+        query.is_valid(raise_exception=True)
+        return services.filter_history(**query.validated_data)
+
+    def list(self, request, *args, **kwargs):
+        history = self.get_queryset()
+        page = self.paginate_queryset(history)
+        response = self.get_paginated_response(self.get_serializer(page, many=True).data)
+        response.data["summary"] = HistorySummarySerializer(services.summarize_history(history)).data
+        return response
 
 
 class ConversionHistoryDetailView(generics.RetrieveDestroyAPIView):
@@ -91,6 +102,18 @@ class ConversionHistoryDetailView(generics.RetrieveDestroyAPIView):
 
     queryset = ConversionHistory.objects.all()
     serializer_class = ConversionHistorySerializer
+
+
+class OfficeSettingsView(generics.RetrieveUpdateAPIView):
+    """
+    GET /api/settings/                              {"margin_percent": "1.50", "updated_at": ...}
+    PUT /api/settings/  {"margin_percent": "1.5"}   change the margin for new conversions
+    """
+
+    serializer_class = OfficeSettingsSerializer
+
+    def get_object(self):
+        return OfficeSettings.load()
 
 
 class RateHistoryView(APIView):

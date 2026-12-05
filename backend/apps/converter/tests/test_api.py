@@ -179,6 +179,7 @@ class HistoryEndpointTests(ApiTestCase):
                 amount=Decimal(i + 1),
                 exchange_rate=Decimal("3.6725"),
                 converted_amount=Decimal(i + 1) * Decimal("3.6725"),
+                amount_given=Decimal(i + 1) * Decimal("3.6725"),
                 rate_date=date(2026, 12, 4),
             )
 

@@ -17,6 +17,7 @@ def record(from_currency, to_currency, created_at=None):
         amount=Decimal("10"),
         exchange_rate=Decimal("2"),
         converted_amount=Decimal("20"),
+        amount_given=Decimal("20"),
         rate_date=date(2026, 12, 4),
     )
     if created_at:

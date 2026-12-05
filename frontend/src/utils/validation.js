@@ -28,3 +28,20 @@ export function validatePair(fromCurrency, toCurrency) {
   if (fromCurrency === toCurrency) return 'Choose two different currencies.'
   return null
 }
+
+const MARGIN_PATTERN = /^\d+(\.\d{1,2})?$/
+const MAX_MARGIN = 50
+
+/** "1.5 %" -> "1.5" */
+export function normalizeMargin(text) {
+  return text.replace(/[%\s]/g, '')
+}
+
+/** Office margin in percent: 0 to 50, up to 2 decimal places. */
+export function validateMargin(text) {
+  const margin = normalizeMargin(text)
+  if (!margin) return 'Enter a margin, e.g. 1.5 (use 0 for none).'
+  if (!MARGIN_PATTERN.test(margin)) return 'Enter a number with up to 2 decimal places, e.g. 1.5.'
+  if (Number(margin) > MAX_MARGIN) return 'The margin cannot be more than 50%.'
+  return null
+}

@@ -11,3 +11,4 @@ psycopg[binary]==3.3.9        # PostgreSQL driver (psycopg 3, precompiled binary
 requests==2.34.2              # HTTP client used to call Twelve Data / Frankfurter
 whitenoise==6.12.0            # Serves static files (Django admin CSS/JS) in production
 gunicorn==27.0.1              # Production WSGI server used on Render
+tzdata==2026.6                # Time-zone names (Asia/Kolkata) for the history date filter, on any server

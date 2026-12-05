@@ -27,6 +27,11 @@ MONEY_QUANTUM = Decimal("0.01")
 RATE_QUANTUM = Decimal(1).scaleb(-RATE_DECIMAL_PLACES)  # Decimal("1E-16")
 PERCENT_QUANTUM = Decimal("0.01")
 
+# Exchange-office margin, as a percentage of the market amount (e.g. 1.50).
+MARGIN_MAX_DIGITS = 4
+MARGIN_DECIMAL_PLACES = 2
+MAX_MARGIN_PERCENT = Decimal("50")
+
 _CALCULATION_PRECISION = 50
 
 
@@ -57,6 +62,29 @@ def convert_amount(amount: Decimal, rate: Decimal) -> Decimal:
     with localcontext() as ctx:
         ctx.prec = _CALCULATION_PRECISION
         return (amount * rate).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def amount_to_give(amount: Decimal, rate: Decimal, margin_percent: Decimal) -> Decimal:
+    """
+    What an exchange office hands the customer: the market amount minus the
+    office margin, rounded half-up to 2 decimal places.
+
+        100 USD at 93.1228 INR with a 1.5% margin -> 9172.60 INR
+        (market amount 9312.28 INR, so the office keeps 139.68 INR)
+
+    The margin is applied to the exact product, before any rounding. It is
+    never more than the market amount, so the office profit is never negative.
+    """
+    with localcontext() as ctx:
+        ctx.prec = _CALCULATION_PRECISION
+        return (amount * rate * (100 - margin_percent) / 100).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def office_rate(rate: Decimal, margin_percent: Decimal) -> Decimal:
+    """The office's own rate: the market rate minus the margin, e.g. 93.1228 at 1.5% -> 91.725958."""
+    with localcontext() as ctx:
+        ctx.prec = _CALCULATION_PRECISION
+        return (rate * (100 - margin_percent) / 100).quantize(RATE_QUANTUM, rounding=ROUND_HALF_EVEN)
 
 
 def invert_rate(rate: Decimal) -> Decimal:

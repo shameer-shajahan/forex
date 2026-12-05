@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import ConversionHistory, Currency, ExchangeRateCache
+from .models import ConversionHistory, Currency, ExchangeRateCache, OfficeSettings
 
 
 @admin.register(Currency)
@@ -29,6 +29,8 @@ class ConversionHistoryAdmin(admin.ModelAdmin):
         "amount",
         "exchange_rate",
         "converted_amount",
+        "margin_percent",
+        "amount_given",
         "rate_date",
     )
     list_filter = ("from_currency", "to_currency")
@@ -37,4 +39,17 @@ class ConversionHistoryAdmin(admin.ModelAdmin):
     readonly_fields = [field.name for field in ConversionHistory._meta.fields]
 
     def has_add_permission(self, request):
+        return False
+
+
+@admin.register(OfficeSettings)
+class OfficeSettingsAdmin(admin.ModelAdmin):
+    """One row only: it can be changed, never added a second time or deleted."""
+
+    list_display = ("__str__", "updated_at")
+
+    def has_add_permission(self, request):
+        return not OfficeSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
         return False

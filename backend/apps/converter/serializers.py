@@ -6,11 +6,13 @@ so services can trust their arguments. Output decimals are sent as strings.
 """
 
 import re
+from datetime import date
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from rest_framework import serializers
 
 from . import money, services
-from .models import ConversionHistory, Currency
+from .models import ConversionHistory, Currency, OfficeSettings
 
 
 def rate_field(**kwargs):
@@ -83,6 +85,76 @@ class RateHistoryQuerySerializer(CurrencyPairSerializer):
     days = serializers.IntegerField(min_value=7, max_value=365, default=30)
 
 
+class HistoryQuerySerializer(serializers.Serializer):
+    """
+    Filters for GET /api/history/. Currency filters are lenient (an unknown
+    code just matches nothing); dates and the time zone must be valid.
+    """
+
+    EARLIEST = date(2000, 1, 1)
+    LATEST = date(2100, 12, 31)
+
+    from_currency = serializers.CharField(required=False, allow_blank=True, max_length=10)
+    to_currency = serializers.CharField(required=False, allow_blank=True, max_length=10)
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+    tz = serializers.CharField(required=False, max_length=64)
+
+    def validate_from_currency(self, value):
+        return value.strip().upper()
+
+    def validate_to_currency(self, value):
+        return value.strip().upper()
+
+    def _check_range(self, value):
+        if not self.EARLIEST <= value <= self.LATEST:
+            raise serializers.ValidationError("Choose a date between 2000 and 2100.")
+        return value
+
+    validate_date_from = _check_range
+    validate_date_to = _check_range
+
+    def validate_tz(self, value):
+        try:
+            return ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise serializers.ValidationError("Unknown time zone. Use a name such as Asia/Kolkata.") from exc
+
+    def validate(self, attrs):
+        if attrs.get("date_from") and attrs.get("date_to") and attrs["date_from"] > attrs["date_to"]:
+            raise serializers.ValidationError({"date_to": "The end date must be on or after the start date."})
+        return attrs
+
+
+class OfficeSettingsSerializer(serializers.ModelSerializer):
+    TOO_HIGH = "The margin cannot be more than 50%."
+
+    margin_percent = serializers.DecimalField(
+        max_digits=money.MARGIN_MAX_DIGITS,
+        decimal_places=money.MARGIN_DECIMAL_PLACES,
+        error_messages={
+            "max_digits": TOO_HIGH,
+            "max_whole_digits": TOO_HIGH,
+            "max_decimal_places": "The margin can have at most 2 decimal places.",
+            "invalid": "Enter the margin as a number, e.g. 1.5",
+        },
+    )
+
+    class Meta:
+        model = OfficeSettings
+        fields = ["margin_percent", "updated_at"]
+        read_only_fields = ["updated_at"]
+
+    def validate_margin_percent(self, value):
+        # Checked here rather than with min_value/max_value: those messages
+        # are %-formatted by Django, which breaks on the "%" sign.
+        if value < 0:
+            raise serializers.ValidationError("The margin cannot be negative.")
+        if value > money.MAX_MARGIN_PERCENT:
+            raise serializers.ValidationError(self.TOO_HIGH)
+        return value
+
+
 # ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
@@ -94,9 +166,16 @@ class CurrencySerializer(serializers.ModelSerializer):
         fields = ["currency_code", "currency_name", "symbol"]
 
 
+def money_field(**kwargs):
+    """A money amount as a string with 2 decimals; no digit limit (totals can be large)."""
+    return serializers.DecimalField(max_digits=None, decimal_places=money.AMOUNT_DECIMAL_PLACES, read_only=True, **kwargs)
+
+
 class ConversionHistorySerializer(serializers.ModelSerializer):
     exchange_rate = rate_field()
     inverse_rate = rate_field()
+    office_rate = rate_field()
+    profit = money_field()
 
     class Meta:
         model = ConversionHistory
@@ -108,10 +187,31 @@ class ConversionHistorySerializer(serializers.ModelSerializer):
             "exchange_rate",
             "inverse_rate",
             "converted_amount",
+            "margin_percent",
+            "office_rate",
+            "amount_given",
+            "profit",
             "rate_date",
             "created_at",
         ]
         read_only_fields = fields
+
+
+class CurrencyTotalsSerializer(serializers.Serializer):
+    """Serializes a services.CurrencyTotals."""
+
+    currency = serializers.CharField()
+    conversions = serializers.IntegerField()
+    market_amount = money_field()
+    amount_given = money_field()
+    profit = money_field()
+
+
+class HistorySummarySerializer(serializers.Serializer):
+    """Serializes a services.HistorySummary."""
+
+    conversions = serializers.IntegerField()
+    by_currency = CurrencyTotalsSerializer(many=True)
 
 
 class ExchangeRateSerializer(serializers.Serializer):
