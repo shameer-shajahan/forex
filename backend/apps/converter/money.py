@@ -1,0 +1,73 @@
+"""
+Money and exchange-rate arithmetic.
+
+Pure functions only (no database, no HTTP), so every rule can be unit-tested.
+
+Rules:
+* Only ``Decimal`` is used: never ``float``.
+* Multiplication/division runs with 50 significant digits, so the maths itself
+  never rounds. We round exactly once, at the end, with an explicit rule.
+* Converted amounts use ROUND_HALF_UP (0.005 -> 0.01), the rounding people
+  expect on financial documents.
+"""
+
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, localcontext
+
+# Column sizes. models.py uses these so the database and the maths agree.
+AMOUNT_MAX_DIGITS = 14
+AMOUNT_DECIMAL_PLACES = 2
+CONVERTED_MAX_DIGITS = 24
+RATE_MAX_DIGITS = 28
+RATE_DECIMAL_PLACES = 16
+
+MIN_AMOUNT = Decimal("0.01")
+MAX_AMOUNT = Decimal("1000000000")  # one billion
+
+MONEY_QUANTUM = Decimal("0.01")
+RATE_QUANTUM = Decimal(1).scaleb(-RATE_DECIMAL_PLACES)  # Decimal("1E-16")
+PERCENT_QUANTUM = Decimal("0.01")
+
+_CALCULATION_PRECISION = 50
+
+
+class RateOutOfRange(ValueError):
+    """The rate is zero/negative or too large to store."""
+
+
+def normalize_rate(rate: Decimal) -> Decimal:
+    """
+    Make a rate fit the database column: positive, at most 16 decimal places,
+    at most 12 digits before the decimal point.
+
+    Real fiat rates use at most ~11 decimal places, so the rounding step is
+    only a safety net.
+    """
+    if not isinstance(rate, Decimal) or not rate.is_finite() or rate <= 0:
+        raise RateOutOfRange(f"Invalid exchange rate: {rate!r}")
+    if rate.as_tuple().exponent < -RATE_DECIMAL_PLACES:
+        rate = rate.quantize(RATE_QUANTUM, rounding=ROUND_HALF_EVEN)
+    max_integer_digits = RATE_MAX_DIGITS - RATE_DECIMAL_PLACES
+    if rate <= 0 or rate.adjusted() >= max_integer_digits:
+        raise RateOutOfRange(f"Exchange rate out of range: {rate}")
+    return rate
+
+
+def convert_amount(amount: Decimal, rate: Decimal) -> Decimal:
+    """amount x rate, rounded half-up to 2 decimal places."""
+    with localcontext() as ctx:
+        ctx.prec = _CALCULATION_PRECISION
+        return (amount * rate).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def invert_rate(rate: Decimal) -> Decimal:
+    """1 / rate, e.g. USD->AED 3.6725 gives AED->USD 0.2722940776038121."""
+    with localcontext() as ctx:
+        ctx.prec = _CALCULATION_PRECISION
+        return (Decimal(1) / rate).quantize(RATE_QUANTUM, rounding=ROUND_HALF_EVEN)
+
+
+def percent_change(old: Decimal, new: Decimal) -> Decimal:
+    """Percentage change from old to new, rounded to 2 decimal places."""
+    with localcontext() as ctx:
+        ctx.prec = _CALCULATION_PRECISION
+        return ((new - old) / old * 100).quantize(PERCENT_QUANTUM, rounding=ROUND_HALF_UP)

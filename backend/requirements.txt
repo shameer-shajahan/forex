@@ -1,0 +1,13 @@
+# FXConvert backend dependencies: direct dependencies only, pinned to exact
+# versions so every machine (your laptop, CI, Render) installs the same code.
+#
+# Install:  pip install -r requirements.txt
+
+Django==5.2.20                # Web framework (5.2 is the Long-Term Support release)
+djangorestframework==3.18.3   # REST API toolkit: serializers, generic views, pagination
+django-cors-headers==4.9.0    # Lets the React app (a different origin) call the API
+django-environ==0.14.0        # Reads settings from environment variables and .env
+psycopg[binary]==3.3.9        # PostgreSQL driver (psycopg 3, precompiled binary)
+requests==2.34.2              # HTTP client used to call Twelve Data / Frankfurter
+whitenoise==6.12.0            # Serves static files (Django admin CSS/JS) in production
+gunicorn==27.0.1              # Production WSGI server used on Render
