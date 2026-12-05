@@ -27,6 +27,8 @@ import json
 import logging
 import threading
 from dataclasses import dataclass
+from functools import cache as memoize
+from pathlib import Path
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation, localcontext
 
@@ -88,8 +90,13 @@ class TwelveDataClient:
     def get_currencies(self) -> list[CurrencyInfo]:
         """Every currency that appears in one of Twelve Data's forex pairs."""
         names = self._catalogue().names
-        # Twelve Data has no currency symbols ($, €); the sync keeps stored ones.
-        return [CurrencyInfo(code=code, name=name[:100], symbol="") for code, name in sorted(names.items())]
+        # Twelve Data has no currency symbols ($, €), so they come from a list
+        # shipped with the code; a new database would otherwise have none.
+        symbols = bundled_symbols()
+        return [
+            CurrencyInfo(code=code, name=name[:100], symbol=symbols.get(code, ""))
+            for code, name in sorted(names.items())
+        ]
 
     def get_rate(self, base: str, quote: str) -> RatePoint:
         """Latest rate for any pair: GET /exchange_rate?symbol=BASE/QUOTE (1 credit)."""
@@ -308,6 +315,13 @@ def _raise_for_error(code, message, where):
         raise UpstreamUnavailable()
     logger.error("Unexpected error (code %s) from Twelve Data for %s: %s", code, where, message)
     raise UpstreamBadResponse()
+
+
+@memoize
+def bundled_symbols() -> dict[str, str]:
+    """{"USD": "$", ...} from currency_symbols.json (taken from Frankfurter's list)."""
+    path = Path(__file__).with_name("currency_symbols.json")
+    return {code: str(symbol)[:10] for code, symbol in json.loads(path.read_text(encoding="utf-8")).items()}
 
 
 def seconds_until_next_minute(now=None) -> int:

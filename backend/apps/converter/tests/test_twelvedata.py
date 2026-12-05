@@ -312,7 +312,9 @@ class TwelveDataClientTests(SimpleTestCase):
 
         codes = [c.code for c in currencies]
         self.assertEqual(codes, sorted(codes))
-        self.assertIn(CurrencyInfo(code="AED", name="UAE Dirham", symbol=""), currencies)
+        # Symbols come from the bundled list (Twelve Data sends none).
+        self.assertIn(CurrencyInfo(code="AED", name="UAE Dirham", symbol="د.إ"), currencies)
+        self.assertIn(CurrencyInfo(code="USD", name="US Dollar", symbol="$"), currencies)
         self.assertNotIn("USDT", codes)  # BTC/USDT is not a pair of ISO currency codes
         self.assertNotIn("BTC", codes)
 

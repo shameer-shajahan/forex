@@ -128,8 +128,15 @@ DATABASES = {
 }
 # Keep connections open for reuse instead of reconnecting on every request.
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
-# Before reusing a connection, check it is still alive (e.g. after a DB restart).
+# Before reusing a connection, check it is still alive (e.g. after a DB restart,
+# or after Neon's free tier has paused the database while it was idle).
 DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+# Neon's "-pooler" URLs go through PgBouncer in transaction mode, where one
+# database session can serve several of our connections in turn. Server-side
+# cursors (used by QuerySet.iterator()) live in a session, so turn them off;
+# a normal PostgreSQL loses nothing that matters for an app this size.
+# (Django already disables psycopg's prepared statements, the other pitfall.)
+DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

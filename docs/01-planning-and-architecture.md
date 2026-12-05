@@ -282,7 +282,7 @@ forex/                         ← repository root ("FXConvert")
 | 10 | History filters/pagination + dashboard statistics | ✅ |
 | 11 | Error handling pass (backend and frontend) | ✅ [docs/11](11-error-handling.md) |
 | 12 | Backend and frontend test suites | |
-| 13 | PostgreSQL production configuration (Neon) | |
+| 13 | PostgreSQL production configuration (Neon) | ✅ [docs/13](13-neon-postgresql.md) |
 | 14 | Git and GitHub | ✅ |
 | 15 | Deploy: Render (API) + Vercel (React) | |
 

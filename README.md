@@ -34,7 +34,7 @@ API key, the [Frankfurter API](https://frankfurter.dev/)).
 | 7–10. React app, pages, dashboard, history | ✅ [docs/07-10](docs/07-10-frontend-dashboard.md) |
 | 11. Error-handling review | ✅ [docs/11](docs/11-error-handling.md) |
 | 12. Test suites | backend: 104 tests ✅ · frontend: next |
-| 13. PostgreSQL in production (Neon) | planned |
+| 13. PostgreSQL in production (Neon) | ✅ [docs/13](docs/13-neon-postgresql.md) |
 | 14. Git and GitHub | ✅ [github.com/shameer-shajahan/forex](https://github.com/shameer-shajahan/forex) |
 | 15. Deploy to Render + Vercel | planned (see [roadmap](docs/01-planning-and-architecture.md#10-roadmap)) |
 
