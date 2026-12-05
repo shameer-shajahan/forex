@@ -218,13 +218,15 @@ Base URL: `/api/`. All bodies are JSON. Decimals are strings.
 | Invalid / unsupported currency code | serializer | 400 | `validation_error` |
 | Same source and target currency | serializer | 400 | `validation_error` |
 | Invalid amount (≤ 0, not a number, too large, > 2 decimals) | serializer | 400 | `validation_error` |
-| Frankfurter timeout | service | 504 | `upstream_timeout` |
-| Frankfurter down / connection error / HTTP 5xx | service | 503 | `upstream_unavailable` |
-| Frankfurter has no rate for the pair (404/422) | service | 404 | `rate_not_available` |
-| Empty or malformed Frankfurter response | service | 502 | `upstream_bad_response` |
+| Rate provider timeout | service | 504 | `upstream_timeout` |
+| Rate provider down / connection error / HTTP 5xx / wrong API key | service | 503 | `upstream_unavailable` |
+| Provider credits used up for the minute (Phase 11) | service | 503 | `upstream_rate_limited` (+ `retry_after`) |
+| Provider credits used up for the day (Phase 11) | service | 503 | `upstream_daily_limit` |
+| Rate provider has no rate for the pair | service | 404 | `rate_not_available` |
+| Empty or malformed provider response | service | 502 | `upstream_bad_response` |
 | Database error | exception handler | 503 | `database_error` |
-| Too many requests | DRF throttling | 429 | `throttled` |
-| Unknown URL | Django handler404 | 404 | `not_found` |
+| Too many requests | DRF throttling | 429 | `throttled` (+ `retry_after`) |
+| Unknown URL | Django handler404 + `/api/` catch-all | 404 | `not_found` |
 | Bug (unexpected exception) | exception handler | 500 | `server_error` (details only in server log) |
 | Browser cannot reach the backend | React (axios) | n/a | Friendly "cannot reach server" message |
 
@@ -278,10 +280,10 @@ forex/                         ← repository root ("FXConvert")
 | 6 | Postman collection and manual API testing | manual testing ✅, collection pending |
 | 7–9 | React app: layout, pages, components, API connection | ✅ |
 | 10 | History filters/pagination + dashboard statistics | ✅ |
-| 11 | Error handling pass (backend and frontend) | next |
+| 11 | Error handling pass (backend and frontend) | ✅ [docs/11](11-error-handling.md) |
 | 12 | Backend and frontend test suites | |
 | 13 | PostgreSQL production configuration (Neon) | |
-| 14 | Git and GitHub | |
+| 14 | Git and GitHub | ✅ |
 | 15 | Deploy: Render (API) + Vercel (React) | |
 
 ---

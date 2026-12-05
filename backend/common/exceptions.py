@@ -21,6 +21,7 @@ the server log and never sent to the client.
 """
 
 import logging
+import math
 
 from django.core.exceptions import PermissionDenied
 from django.db import DatabaseError
@@ -75,10 +76,15 @@ def api_exception_handler(exc, context):
     # 1. Expected errors from our own code.
     if isinstance(exc, ApplicationError):
         set_rollback()
-        return Response(
+        response = Response(
             error_payload(exc.code, exc.message, exc.details),
             status=exc.status_code,
         )
+        # "Try again in N seconds": the standard header, for any HTTP client.
+        retry_after = exc.details.get("retry_after")
+        if retry_after:
+            response["Retry-After"] = str(retry_after)
+        return response
 
     # 2. Django's own 404/403 exceptions. Their messages can mention internal
     #    model names ("No ConversionHistory matches..."), so use DRF's
@@ -127,6 +133,24 @@ def _format_api_exception(exc):
             details = {"non_field_errors": details}
         message = _first_message(details) or "Invalid input."
         return error_payload("validation_error", message, details)
+
+    if isinstance(exc, exceptions.Throttled):
+        # DRF's own text ("Request was throttled. Expected available in 42
+        # seconds.") is replaced with plainer words. DRF has already set the
+        # Retry-After header; retry_after repeats it in the body, which the
+        # browser can always read (custom headers need CORS exposure).
+        if exc.wait is None:
+            return error_payload("throttled", "Too many requests. Please wait a moment and try again.")
+        seconds = max(1, math.ceil(exc.wait))
+        return error_payload(
+            "throttled",
+            f"Too many requests. Please wait {seconds} seconds and try again.",
+            {"retry_after": seconds},
+        )
+
+    if isinstance(exc, exceptions.ParseError):
+        # DRF's message includes parser internals ("Expecting value: line 1 column 11").
+        return error_payload("parse_error", "The request body is not valid JSON.")
 
     # Other DRF exceptions carry a single message with a code attached,
     # e.g. "Not found." / "not_found", or "Method \"POST\" not allowed." /

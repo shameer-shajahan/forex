@@ -1140,6 +1140,21 @@ select {
   margin: 12px 0 0;
 }
 
+/* "Retrying automatically in 42 s." after a rate-limit message */
+/* A quiet line inside a panel whose data could not be loaded */
+.panel-note {
+  margin: 4px 0 0;
+}
+
+.retry-note {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.error-message .button:disabled {
+  font-variant-numeric: tabular-nums;
+}
+
 .kpi-card .error-message.is-compact {
   margin: 0;
 }

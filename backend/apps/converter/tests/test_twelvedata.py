@@ -22,13 +22,14 @@ from apps.converter.rate_provider import (
     CurrencyInfo,
     RateNotAvailable,
     UpstreamBadResponse,
+    UpstreamDailyLimit,
     UpstreamRateLimited,
     UpstreamTimeout,
     UpstreamUnavailable,
     get_rate_client,
 )
 from apps.converter.services import sync_currencies
-from apps.converter.twelvedata import MAX_OUTPUT_SIZE, TwelveDataClient
+from apps.converter.twelvedata import MAX_OUTPUT_SIZE, TwelveDataClient, seconds_until_next_minute
 
 from .helpers import StubClient, create_currencies, fake_response
 
@@ -179,6 +180,28 @@ class TwelveDataClientTests(SimpleTestCase):
                 self.respond(status_code, text)
                 with self.assertLogs("apps.converter.twelvedata"), self.assertRaises(error):
                     self.client.get_rate("USD", "AED")
+
+    def test_minute_limit_says_when_to_retry(self):
+        self.respond(429, json.dumps(error_body(429, "You have run out of API credits for the current minute.")))
+
+        with self.assertLogs("apps.converter.twelvedata", "WARNING"), self.assertRaises(UpstreamRateLimited) as caught:
+            self.client.get_rate("USD", "AED")
+
+        self.assertIn(caught.exception.details["retry_after"], range(2, 62))
+
+    def test_daily_limit_is_not_a_one_minute_wait(self):
+        self.respond(429, json.dumps(error_body(429, "You have run out of API credits for the day.")))
+
+        with self.assertLogs("apps.converter.twelvedata", "WARNING"), self.assertRaises(UpstreamDailyLimit) as caught:
+            self.client.get_rate("USD", "AED")
+
+        self.assertNotIn("retry_after", caught.exception.details)
+        self.assertIn("tomorrow", caught.exception.message)
+
+    def test_seconds_until_next_minute(self):
+        for second, expected in [(0, 61), (30, 31), (59, 2)]:
+            now = datetime(2026, 12, 5, 17, 14, second, tzinfo=UTC)
+            self.assertEqual(seconds_until_next_minute(now), expected)
 
     def test_network_errors(self):
         for exc, error in [
@@ -376,3 +399,5 @@ class TwelveDataApiTests(APITestCase):
         error = response.json()["error"]
         self.assertEqual(error["code"], "upstream_rate_limited")
         self.assertIn("try again in a minute", error["message"])
+        # The React app reads details.retry_after; other clients get the header.
+        self.assertEqual(response["Retry-After"], str(error["details"]["retry_after"]))

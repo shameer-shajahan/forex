@@ -1,5 +1,5 @@
-import { ArrowLeftRight, Clock, PieChart } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeftRight, ChartColumn, Clock, PieChart } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import CurrencyMix from '../components/CurrencyMix.jsx'
 import { EmptyState, ErrorMessage } from '../components/Feedback.jsx'
@@ -11,7 +11,7 @@ import RateTrend from '../components/RateTrend.jsx'
 import WeekdayBars from '../components/WeekdayBars.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useCurrencies } from '../hooks/useCurrencies.js'
-import { api } from '../services/api.js'
+import { api, isServerDown } from '../services/api.js'
 import { formatAmount, formatCount, formatDate, formatDateTime, formatRate } from '../utils/format.js'
 
 const KPI_TONES = ['sage', 'lavender', 'sand']
@@ -68,6 +68,11 @@ function RecentConversions({ rows }) {
   )
 }
 
+/** Shown inside a panel whose data could not be loaded (the reason is shown once, above). */
+function Unavailable() {
+  return <p className="muted panel-note">Unavailable right now.</p>
+}
+
 function LatestRates({ rates }) {
   if (rates.length === 0) {
     return (
@@ -87,7 +92,7 @@ function LatestRates({ rates }) {
             <strong>
               {rate.from_currency}/{rate.to_currency}
             </strong>
-            <span>Published for {formatDate(rate.rate_date)}</span>
+            <span>Rate for {formatDate(rate.rate_date)}</span>
           </span>
           <span className="activity-amount">
             <strong>{formatRate(rate.exchange_rate)}</strong>
@@ -107,6 +112,21 @@ export default function Dashboard() {
   const selectedPair = `${pair.from}/${pair.to}`
   const selectPair = (selected) => setPair({ from: selected.base, to: selected.quote })
   const data = stats.data
+  const hasActivity = data?.weekday_activity.some((day) => day.count > 0)
+
+  // When the server itself is unreachable, every panel fails the same way:
+  // say so once at the top, with one button that reloads everything.
+  const serverError = [stats.error, majors.error, currencies.error].find(isServerDown) ?? null
+  const [trendKey, setTrendKey] = useState(0)
+  const { reload: reloadMajors } = majors
+  const { reload: reloadStats } = stats
+  const { reload: reloadCurrencies } = currencies
+  const reloadAll = useCallback(() => {
+    reloadMajors()
+    reloadStats()
+    reloadCurrencies()
+    setTrendKey((key) => key + 1)
+  }, [reloadMajors, reloadStats, reloadCurrencies])
 
   return (
     <>
@@ -114,6 +134,8 @@ export default function Dashboard() {
         title={greeting()}
         description="Today's rates for the major pairs, and your conversion activity."
       />
+
+      <ErrorMessage error={serverError} onRetry={reloadAll} />
 
       {/* Headline cards: the three most traded pairs */}
       <div className="kpi-row">
@@ -127,7 +149,7 @@ export default function Dashboard() {
               <Loading inline label="Loading rates…" />
             </div>
           ))}
-        {!majors.data && majors.error && (
+        {!majors.data && majors.error && !serverError && (
           <div className="kpi-card kpi-wide">
             <ErrorMessage error={majors.error} onRetry={majors.reload} compact />
           </div>
@@ -135,7 +157,8 @@ export default function Dashboard() {
       </div>
 
       <div className="dashboard-grid">
-        <RateTrend from={pair.from} to={pair.to} onPairChange={setPair} currencies={currencies.data ?? []} />
+        <RateTrend from={pair.from} to={pair.to} onPairChange={setPair} currencies={currencies.data ?? []}
+          reloadKey={trendKey} serverDown={Boolean(serverError)} />
 
         <section className="panel tilt-right" aria-labelledby="majors-title">
           <CardHead title="Major pairs" id="majors-title">
@@ -147,7 +170,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <ErrorMessage error={stats.error} onRetry={stats.reload} />
+      {!serverError && <ErrorMessage error={stats.error} onRetry={stats.reload} />}
 
       <div className="dashboard-grid">
         <section className="panel" aria-labelledby="activity-title">
@@ -159,7 +182,13 @@ export default function Dashboard() {
             )}
           </CardHead>
           {!data && stats.loading && <Loading />}
-          {data && <WeekdayBars days={data.weekday_activity} weeks={data.activity_weeks} />}
+          {!data && stats.error && <Unavailable />}
+          {hasActivity && <WeekdayBars days={data.weekday_activity} weeks={data.activity_weeks} />}
+          {data && !hasActivity && (
+            <EmptyState icon={ChartColumn} title="No recent conversions">
+              Conversions from the last {data.activity_weeks} weeks are counted here by day of the week.
+            </EmptyState>
+          )}
         </section>
 
         <section className="panel tilt-left" aria-labelledby="mix-title">
@@ -167,6 +196,7 @@ export default function Dashboard() {
             <Link to="/history" className="text-link small">See history</Link>
           </CardHead>
           {!data && stats.loading && <Loading />}
+          {!data && stats.error && <Unavailable />}
           {data && data.total_conversions > 0 && (
             <CurrencyMix topCurrencies={data.top_currencies} totalConversions={data.total_conversions} />
           )}
@@ -184,6 +214,7 @@ export default function Dashboard() {
             <Link to="/history" className="text-link small">See all</Link>
           </CardHead>
           {!data && stats.loading && <Loading inline />}
+          {!data && stats.error && <Unavailable />}
           {data && <RecentConversions rows={data.recent_conversions.slice(0, 5)} />}
         </section>
 
@@ -192,6 +223,7 @@ export default function Dashboard() {
             <Link to="/currencies" className="text-link small">Look up a rate</Link>
           </CardHead>
           {!data && stats.loading && <Loading inline />}
+          {!data && stats.error && <Unavailable />}
           {data && <LatestRates rates={data.latest_rates.slice(0, 5)} />}
         </section>
       </div>

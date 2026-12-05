@@ -19,21 +19,24 @@ API key, the [Frankfurter API](https://frankfurter.dev/)).
   inverse rate and the rate's publication date
 - **History:** pagination, filter by currency, delete
 - **Currencies:** search, plus a quick rate lookup for any pair
-- **Error handling:** invalid input, provider timeout or outage, database errors,
-  network errors and empty responses all produce clear messages, never tracebacks
+- **Error handling:** invalid input, provider timeout or outage, rate limits, database
+  errors, network errors and empty responses all produce clear messages, never tracebacks;
+  rate-limited panels count down and retry by themselves
 
 ## Status
 
-| Phase                                                               | Status                                                                        |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 1. Planning and architecture                                        | ✅ [docs/01](docs/01-planning-and-architecture.md)                             |
-| 2. Django project setup                                             | ✅ [docs/02](docs/02-django-project-setup.md)                                  |
-| 3–5. Models, Frankfurter service layer, REST API (+ dashboard API) | ✅ [docs/03-05](docs/03-05-backend-models-services-api.md)                     |
-| 6. Postman collection                                               | ⏳ curl and Postman steps are in docs/03-05; collection file not exported yet |
-| 7–10. React app, pages, dashboard, history                         | ✅ [docs/07-10](docs/07-10-frontend-dashboard.md)                              |
-| 11. Error-handling review                                           | ⏳ next                                                                       |
-| 12. Test suites                                                     | backend: 75 tests ✅ · frontend: planned                                     |
-| 13–15. Neon, Git/GitHub, deploy to Render + Vercel                 | planned (see [roadmap](docs/01-planning-and-architecture.md#10-roadmap))       |
+| Phase | Status |
+|---|---|
+| 1. Planning and architecture | ✅ [docs/01](docs/01-planning-and-architecture.md) |
+| 2. Django project setup | ✅ [docs/02](docs/02-django-project-setup.md) |
+| 3–5. Models, rate-provider service layer, REST API (+ dashboard API) | ✅ [docs/03-05](docs/03-05-backend-models-services-api.md) |
+| 6. Postman collection | ⏳ curl and Postman steps are in docs/03-05; collection file not exported yet |
+| 7–10. React app, pages, dashboard, history | ✅ [docs/07-10](docs/07-10-frontend-dashboard.md) |
+| 11. Error-handling review | ✅ [docs/11](docs/11-error-handling.md) |
+| 12. Test suites | backend: 104 tests ✅ · frontend: next |
+| 13. PostgreSQL in production (Neon) | planned |
+| 14. Git and GitHub | ✅ [github.com/shameer-shajahan/forex](https://github.com/shameer-shajahan/forex) |
+| 15. Deploy to Render + Vercel | planned (see [roadmap](docs/01-planning-and-architecture.md#10-roadmap)) |
 
 ## Tech stack
 

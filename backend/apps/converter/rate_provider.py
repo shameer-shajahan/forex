@@ -43,10 +43,27 @@ class UpstreamUnavailable(ApplicationError):
 
 
 class UpstreamRateLimited(ApplicationError):
+    """
+    The provider's per-minute limit is used up. Raise it with
+    details={"retry_after": seconds}: the API then also sends a Retry-After
+    header, and the React app counts down and retries by itself.
+    """
+
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     code = "upstream_rate_limited"
     default_message = (
         "The exchange-rate provider's request limit has been reached. Please try again in a minute."
+    )
+
+
+class UpstreamDailyLimit(ApplicationError):
+    """The provider's daily limit is used up: retrying within minutes will not help."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "upstream_daily_limit"
+    default_message = (
+        "The exchange-rate provider's daily request limit has been reached. "
+        "New rates will be available again tomorrow."
     )
 
 

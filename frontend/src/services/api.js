@@ -23,8 +23,21 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
     this.code = code
-    this.details = details
+    this.details = details ?? {}
+    // Rate limits say how long to wait (details.retry_after, in seconds).
+    // retryAt is when a new attempt can succeed (a Date.now() timestamp), or null.
+    const wait = Number(this.details.retry_after)
+    this.retryAt = wait > 0 ? Date.now() + wait * 1000 : null
   }
+}
+
+/**
+ * Errors that mean the FXConvert server itself cannot answer (not just one
+ * request): it is unreachable, sent something other than our JSON errors
+ * (e.g. a proxy's 502 page), or lost its database.
+ */
+export function isServerDown(error) {
+  return ['network_error', 'http_error', 'database_error'].includes(error?.code)
 }
 
 function toApiError(error) {

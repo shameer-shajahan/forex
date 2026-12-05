@@ -74,7 +74,7 @@ export default function History() {
         {data && data.count === 0 && !filtered && (
           <EmptyState icon={HistoryIcon} title="No conversions yet"
             action={<Link className="button button-primary" to="/convert">Convert currency</Link>}>
-            Each conversion is saved here with the rate used and the date it was published for.
+            Each conversion is saved here with the rate used and the date of that rate.
           </EmptyState>
         )}
         {data && data.count === 0 && filtered && (

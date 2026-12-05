@@ -17,14 +17,20 @@ const PERIODS = [
 
 const CHANGE_ICON = { 1: ArrowUpRight, 0: Minus, '-1': ArrowDownRight }
 
-/** Rate history chart for one pair, with pair and period controls. */
-export default function RateTrend({ from, to, onPairChange, currencies }) {
+/**
+ * Rate history chart for one pair, with pair and period controls.
+ *
+ * `reloadKey`: change it to fetch again (the dashboard's "Try again").
+ * `serverDown`: the page already shows that the server is unreachable, so
+ * this panel shows a quiet note instead of repeating the error.
+ */
+export default function RateTrend({ from, to, onPairChange, currencies, reloadKey = 0, serverDown = false }) {
   const [days, setDays] = useState(30)
   const [showTable, setShowTable] = useState(false)
   const samePair = from === to
   const history = useApi(
     (config) => (samePair ? Promise.resolve(null) : api.getRateHistory(from, to, days, config)),
-    [from, to, days],
+    [from, to, days, reloadKey],
   )
   const data = history.data
   const changeDirection = data ? direction(data.change_percent) : 0
@@ -59,7 +65,11 @@ export default function RateTrend({ from, to, onPairChange, currencies }) {
       </div>
 
       {samePair && <p className="field-error">Choose two different currencies to see a trend.</p>}
-      <ErrorMessage error={history.error} onRetry={history.reload} compact />
+      {serverDown && !data && history.error ? (
+        <p className="muted panel-note">The rate history is unavailable right now.</p>
+      ) : (
+        <ErrorMessage error={history.error} onRetry={history.reload} compact />
+      )}
       {!data && history.loading && <Loading label="Loading rate history…" />}
 
       {data && !samePair && (

@@ -37,7 +37,7 @@ export default function ResultCard({ result }) {
           </dd>
         </div>
         <div>
-          <dt>Rate published for</dt>
+          <dt>Rate date</dt>
           <dd>{formatDate(result.rate_date)}</dd>
         </div>
         <div>

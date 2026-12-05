@@ -9,7 +9,7 @@ from unittest import mock
 
 from django.db import OperationalError
 from django.http import Http404
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework import exceptions, serializers
 from rest_framework.test import APIClient
 
@@ -56,6 +56,14 @@ class JsonErrorPageTests(TestCase):
             response.json(),
             {"error": {"code": "not_found", "message": "The requested resource was not found."}},
         )
+
+    @override_settings(DEBUG=True)
+    def test_unknown_api_url_is_json_even_in_debug_mode(self):
+        # With DEBUG on, Django would normally answer with its HTML debug page.
+        response = self.client.get("/api/this-does-not-exist/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["error"]["code"], "not_found")
 
 
 class ApiExceptionHandlerTests(SimpleTestCase):
@@ -109,11 +117,42 @@ class ApiExceptionHandlerTests(SimpleTestCase):
         self.assertEqual(response.data, {"error": {"code": "not_found", "message": "Not found."}})
 
     def test_throttling_keeps_retry_after_header(self):
-        response = self.handle(exceptions.Throttled(wait=30))
+        response = self.handle(exceptions.Throttled(wait=29.2))
 
         self.assertEqual(response.status_code, 429)
-        self.assertEqual(response.data["error"]["code"], "throttled")
         self.assertEqual(response["Retry-After"], "30")
+        self.assertEqual(
+            response.data["error"],
+            {
+                "code": "throttled",
+                "message": "Too many requests. Please wait 30 seconds and try again.",
+                "details": {"retry_after": 30},
+            },
+        )
+
+    def test_throttling_without_a_known_wait(self):
+        response = self.handle(exceptions.Throttled())
+
+        self.assertEqual(response.status_code, 429)
+        self.assertNotIn("details", response.data["error"])
+
+    def test_parse_error_hides_parser_internals(self):
+        response = self.handle(exceptions.ParseError("JSON parse error - Expecting value: line 1 column 11"))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.data, {"error": {"code": "parse_error", "message": "The request body is not valid JSON."}}
+        )
+
+    def test_application_error_with_retry_after_sets_the_header(self):
+        class Busy(ApplicationError):
+            status_code = 503
+            code = "busy"
+
+        response = self.handle(Busy(details={"retry_after": 12}))
+
+        self.assertEqual(response["Retry-After"], "12")
+        self.assertEqual(response.data["error"]["details"], {"retry_after": 12})
 
     def test_database_error_is_logged_but_not_exposed(self):
         with self.assertLogs("common.exceptions", level="ERROR") as logs:

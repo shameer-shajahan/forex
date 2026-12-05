@@ -41,6 +41,7 @@ from .rate_provider import (
     RateNotAvailable,
     RatePoint,
     UpstreamBadResponse,
+    UpstreamDailyLimit,
     UpstreamRateLimited,
     UpstreamTimeout,
     UpstreamUnavailable,
@@ -291,8 +292,13 @@ def _raise_for_error(code, message, where):
         logger.info("Twelve Data has no data for %s: %s", where, message)
         raise RateNotAvailable()
     if code == 429:
-        logger.warning("Twelve Data API credits used up (8 a minute, 800 a day on the free plan): %s", message)
-        raise UpstreamRateLimited()
+        text = str(message or "").lower()
+        if "day" in text and "minute" not in text:
+            # "You have run out of API credits for the day."
+            logger.warning("Twelve Data daily API credits used up (800 a day on the free plan): %s", message)
+            raise UpstreamDailyLimit()
+        logger.warning("Twelve Data API credits used up for this minute (8 on the free plan): %s", message)
+        raise UpstreamRateLimited(details={"retry_after": seconds_until_next_minute()})
     if code in (401, 403):
         # Wrong key, or the endpoint is not part of the plan: fixable only by us.
         logger.error("Twelve Data refused the request (code %s). Check TWELVEDATA_API_KEY: %s", code, message)
@@ -302,6 +308,15 @@ def _raise_for_error(code, message, where):
         raise UpstreamUnavailable()
     logger.error("Unexpected error (code %s) from Twelve Data for %s: %s", code, where, message)
     raise UpstreamBadResponse()
+
+
+def seconds_until_next_minute(now=None) -> int:
+    """
+    How long until Twelve Data's per-minute credits reset. They reset at the
+    start of each clock minute; one extra second allows for clock drift.
+    """
+    now = now or datetime.now(UTC)
+    return 61 - now.second
 
 
 def _route(base, quote, listed):
