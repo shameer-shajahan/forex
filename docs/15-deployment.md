@@ -112,7 +112,22 @@ All through `https://frontend-chi-lake-99.vercel.app/api/…`:
 
 ---
 
-## 7. Completion checklist
+## 7. Link preview card
+
+When the link is shared (WhatsApp, Facebook, LinkedIn, X, Slack), those
+sites show a preview card: `frontend/public/og-image.png` (1200 × 630 px)
+with the title and description from the `og:` and `twitter:` tags in
+`frontend/index.html`.
+
+| Task | How |
+|---|---|
+| Change the picture | Edit `frontend/og-card/og-card.html`, re-render it with the Chrome command at the top of that file |
+| Move to a new domain | Replace `https://frontend-chi-lake-99.vercel.app` in `frontend/index.html` (sharing sites need full addresses) |
+| An old preview keeps showing | Sites cache previews. Refresh Facebook's with the [Sharing Debugger](https://developers.facebook.com/tools/debug/) and LinkedIn's with the [Post Inspector](https://www.linkedin.com/post-inspector/); WhatsApp shows the new card for links sent after the change |
+
+---
+
+## 8. Completion checklist
 
 - [x] Frontend on Vercel, page links work on refresh
 - [x] API on Render (Ohio, free plan) from `render.yaml`, secrets entered in Render only
