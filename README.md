@@ -22,8 +22,9 @@ API key, the [Frankfurter API](https://frankfurter.dev/)).
   the office profit, the office rate and the market rate
 - **Exchange office:** set the office margin once in **Settings**; every conversion stores the margin
   it was made with, the amount given and the profit
-- **History:** pagination, filter by currency and **by date** (Today button), totals of profit and cash
-  given per currency for the chosen period, delete
+- **History (transactions):** for each transaction the cash **in** (received), cash **out** (given),
+  **profit** and **margin**; filter by currency and **by date** (Today button); per-currency totals of
+  in, out, profit and average margin for the chosen period; delete
 - **Currencies:** search, plus a quick rate lookup for any pair
 - **Error handling:** invalid input, provider timeout or outage, rate limits, database
   errors, network errors and empty responses all produce clear messages, never tracebacks;
@@ -39,11 +40,11 @@ API key, the [Frankfurter API](https://frankfurter.dev/)).
 | 6. Postman collection | ⏳ curl and Postman steps are in docs/03-05; collection file not exported yet |
 | 7–10. React app, pages, dashboard, history | ✅ [docs/07-10](docs/07-10-frontend-dashboard.md) |
 | 11. Error-handling review | ✅ [docs/11](docs/11-error-handling.md) |
-| 12. Test suites | backend: 131 tests ✅ · frontend: next |
+| 12. Test suites | backend: 133 tests ✅ · frontend: next |
 | 13. PostgreSQL in production (Neon) | ✅ [docs/13](docs/13-neon-postgresql.md) |
 | 14. Git and GitHub | ✅ [github.com/shameer-shajahan/forex](https://github.com/shameer-shajahan/forex) |
 | 15. Deploy to Render + Vercel | ✅ [docs/15](docs/15-deployment.md) |
-| 16. Exchange office: margin, amount given, date filter | ✅ [docs/16](docs/16-exchange-office.md) |
+| 16. Exchange office: margin, cash in / out, profit, date filter | ✅ [docs/16](docs/16-exchange-office.md) |
 
 ## Tech stack
 
@@ -119,7 +120,7 @@ The Vite dev server forwards `/api` to Django, so no CORS setup is needed in dev
 | GET          | `/api/rates/history/?from=EUR&to=USD&days=30` | Daily rates with high, low and % change                                         |
 | GET          | `/api/market/majors/`                         | The 7 major pairs with daily change and 14-day trend                            |
 | POST         | `/api/convert/`                               | Convert at the market rate minus the office margin, and save to history         |
-| GET          | `/api/history/`                               | Paginated history (`page`, `page_size`, `from_currency`, `to_currency`, `date_from`, `date_to`, `tz`) with per-currency totals |
+| GET          | `/api/history/`                               | Paginated history (`page`, `page_size`, `from_currency`, `to_currency`, `date_from`, `date_to`, `tz`) with per-currency in / out / profit totals |
 | GET / PUT    | `/api/settings/`                              | The office margin (`{"margin_percent": "1.50"}`)                                |
 | GET / DELETE | `/api/history/<id>/`                          | One conversion                                                                  |
 | GET          | `/api/dashboard/`                             | Statistics                                                                      |

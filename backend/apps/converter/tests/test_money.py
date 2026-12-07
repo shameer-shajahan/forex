@@ -31,6 +31,10 @@ class RateHelperTests(SimpleTestCase):
     def test_invert_rate(self):
         self.assertEqual(money.invert_rate(Decimal("3.6725")), Decimal("0.2722940776038121"))
 
+    def test_percent_of(self):
+        self.assertEqual(money.percent_of(Decimal("139.68"), Decimal("9312.28")), Decimal("1.50"))
+        self.assertEqual(money.percent_of(Decimal("0"), Decimal("5")), Decimal("0.00"))
+
     def test_percent_change(self):
         self.assertEqual(money.percent_change(Decimal("100"), Decimal("101")), Decimal("1.00"))
         self.assertEqual(money.percent_change(Decimal("1.0827"), Decimal("1.0823")), Decimal("-0.04"))

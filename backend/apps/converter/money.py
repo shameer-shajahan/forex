@@ -94,6 +94,13 @@ def invert_rate(rate: Decimal) -> Decimal:
         return (Decimal(1) / rate).quantize(RATE_QUANTUM, rounding=ROUND_HALF_EVEN)
 
 
+def percent_of(part: Decimal, whole: Decimal) -> Decimal:
+    """part as a percentage of whole, rounded half-up to 2 decimals: 139.68 of 9312.28 -> 1.50"""
+    with localcontext() as ctx:
+        ctx.prec = _CALCULATION_PRECISION
+        return (part / whole * 100).quantize(PERCENT_QUANTUM, rounding=ROUND_HALF_UP)
+
+
 def percent_change(old: Decimal, new: Decimal) -> Decimal:
     """Percentage change from old to new, rounded to 2 decimal places."""
     with localcontext() as ctx:

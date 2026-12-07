@@ -78,8 +78,9 @@ class ConversionHistoryListView(generics.ListAPIView):
 
     Paginated conversion history, newest first, optionally filtered by
     currency and by date. Besides the usual page fields, the response has a
-    "summary": the number of conversions and the amounts given and profit
-    per currency, for *all* matching conversions (not just this page).
+    "summary" for *all* matching conversions (not just this page): the number
+    of transactions and, per currency, the cash received (in), the cash
+    given (out) and the office profit.
     """
 
     serializer_class = ConversionHistorySerializer

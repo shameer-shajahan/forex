@@ -1210,6 +1210,9 @@ select {
    -------------------------------------------------------------------------- */
 
 .table-scroll {
+  /* "relative" keeps screen-reader-only text inside the scrolling box;
+     otherwise it is not clipped and widens the page on phones. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1555,65 +1558,45 @@ select {
 
 /* Totals above the history table for the chosen period */
 .history-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px 24px;
   margin-bottom: 8px;
-  padding: 14px 16px;
+  padding: 14px 16px 6px;
   border-radius: 16px;
   background: var(--white);
 }
 
-.history-summary dl {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.history-summary-title {
+  margin-bottom: 4px;
 }
 
-.history-summary dl > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
+.summary-table th,
+.summary-table td {
+  padding: 8px 12px;
 }
 
-.history-summary dt {
-  min-width: 128px;
-  color: var(--ink-2);
-  font-size: 13px;
+/* Same white as the box, also while the page refreshes. */
+.panel .history-summary .summary-table th {
+  background: var(--white);
 }
 
-.totals-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.totals-list li {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--tone-sage);
-  color: var(--tone-sage-ink);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.totals-list.is-neutral li {
-  background: var(--flat-soft);
+.summary-table tbody th {
   color: var(--ink);
+  font-weight: 600;
 }
 
-.totals-list li span {
+.summary-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+/* Currency code after an amount: "100.00 USD" */
+.data-table .unit {
+  color: var(--ink-2);
+  font-size: 12px;
   font-weight: 500;
 }
 
-.margin-note {
-  color: var(--ink-2);
-  font-size: 12px;
+.data-table .profit {
+  color: var(--up);
+  font-weight: 600;
 }
 
 /* --------------------------------------------------------------------------

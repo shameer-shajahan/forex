@@ -50,10 +50,21 @@ what those customers got.
 |---|---|
 | **Settings** (gear icon) | Enter the margin (0 to 50, up to 2 decimals) → *Save margin* |
 | **Converter** | The tag *Office margin 1.5%* shows the margin in use; the result shows *give the customer* in large type |
-| **History** | Columns *Market amount*, *Given*, *Profit (margin)*. Filter by *From date* / *To date* or press **Today**. The box above the table shows the number of conversions, the office profit and the cash given, **per currency**, for everything that matches (all pages) |
+| **History** | Each transaction: *In (received)* from the customer, *Market amount*, *Out (given)* to the customer, *Profit* and *Margin*. Filter by *From date* / *To date* or press **Today**. The table above it shows, **per currency**, for everything that matches (all pages): cash **in**, cash **out**, **profit** and the average **margin** |
 
-Profits are never added across currencies: 141.18 INR and 1.39 EUR are
-shown side by side, because "142.57" would mean nothing.
+Amounts are never added across currencies: 141.18 INR and 1.39 EUR stay on
+separate rows, because "142.57" would mean nothing.
+
+How each currency's row is worked out:
+
+| Column | Meaning |
+|---|---|
+| In (received) | Cash customers handed over in this currency (conversions *from* it) |
+| Out (given) | Cash given to customers in this currency (conversions *to* it) |
+| Profit | What the office kept, earned in this currency |
+| Margin | Profit ÷ market amount × 100: the average margin over the period |
+
+A "—" means nothing moved in that direction (e.g. USD that only came in).
 
 ---
 
@@ -92,12 +103,17 @@ GET /api/history/?date_from=2026-12-01&date_to=2026-12-06&tz=Asia/Kolkata
 
 ```json
 "summary": {
-  "conversions": 4,
+  "transactions": 4,
   "by_currency": [
-    {"currency": "INR", "conversions": 3, "market_amount": "38393.89",
-     "amount_given": "37672.58", "profit": "721.31"},
-    {"currency": "AED", "conversions": 1, "market_amount": "1101.75",
-     "amount_given": "1079.72", "profit": "22.03"}
+    {"currency": "INR", "transactions_in": 0, "amount_received": "0.00",
+     "transactions_out": 3, "amount_given": "37672.58",
+     "profit": "721.31", "profit_margin_percent": "1.88"},
+    {"currency": "USD", "transactions_in": 3, "amount_received": "440.00",
+     "transactions_out": 0, "amount_given": "0.00",
+     "profit": "0.00", "profit_margin_percent": null},
+    {"currency": "AED", "transactions_in": 1, "amount_received": "1000.00",
+     "transactions_out": 1, "amount_given": "1079.72",
+     "profit": "22.03", "profit_margin_percent": "2.00"}
   ]
 }
 ```
@@ -113,7 +129,7 @@ GET /api/history/?date_from=2026-12-01&date_to=2026-12-06&tz=Asia/Kolkata
 | `backend/apps/converter/money.py` | `amount_to_give`, `office_rate` |
 | `backend/apps/converter/services.py` | Margin applied in `convert_currency`; `filter_history`, `summarize_history` |
 | `backend/apps/converter/serializers.py`, `views.py`, `urls.py` | `/api/settings/`, history date filter and summary |
-| `backend/apps/converter/tests/test_office.py` | 27 tests: arithmetic, time zones, totals, API validation |
+| `backend/apps/converter/tests/test_office.py` | Arithmetic, time zones, in/out/profit totals, API validation |
 | `backend/requirements.txt` | `tzdata`: time-zone names on every server |
 | `frontend/src/pages/Settings.jsx` | Margin form with an example |
 | `frontend/src/components/ResultCard.jsx` | "Give the customer" result |

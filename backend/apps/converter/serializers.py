@@ -198,19 +198,23 @@ class ConversionHistorySerializer(serializers.ModelSerializer):
 
 
 class CurrencyTotalsSerializer(serializers.Serializer):
-    """Serializes a services.CurrencyTotals."""
+    """Serializes a services.CurrencyTotals: cash in, cash out and profit for one currency."""
 
     currency = serializers.CharField()
-    conversions = serializers.IntegerField()
-    market_amount = money_field()
+    transactions_in = serializers.IntegerField()
+    amount_received = money_field()
+    transactions_out = serializers.IntegerField()
     amount_given = money_field()
     profit = money_field()
+    profit_margin_percent = serializers.DecimalField(
+        max_digits=None, decimal_places=2, allow_null=True, read_only=True
+    )
 
 
 class HistorySummarySerializer(serializers.Serializer):
     """Serializes a services.HistorySummary."""
 
-    conversions = serializers.IntegerField()
+    transactions = serializers.IntegerField()
     by_currency = CurrencyTotalsSerializer(many=True)
 
 

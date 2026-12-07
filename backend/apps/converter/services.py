@@ -254,49 +254,70 @@ def _start_of_day(day: date, zone: tzinfo) -> datetime:
 
 @dataclass(frozen=True)
 class CurrencyTotals:
-    """Totals for one currency handed to customers."""
+    """
+    The cash of one currency over a period:
+
+    * in:  received from customers (the `amount` of conversions *from* it)
+    * out: given to customers (the `amount_given` of conversions *to* it)
+    * profit: what the office kept, earned in this currency (conversions to it)
+    * profit margin: profit as a % of the market amount
+    """
 
     currency: str
-    conversions: int
-    market_amount: Decimal
-    amount_given: Decimal
+    transactions_in: int = 0
+    amount_received: Decimal = Decimal("0.00")
+    transactions_out: int = 0
+    amount_given: Decimal = Decimal("0.00")
+    market_amount: Decimal = Decimal("0.00")
 
     @property
     def profit(self) -> Decimal:
         return self.market_amount - self.amount_given
 
+    @property
+    def profit_margin_percent(self) -> Decimal | None:
+        """Profit as a % of the market amount: the average margin. None if nothing went out."""
+        if not self.market_amount:
+            return None
+        return money.percent_of(self.profit, self.market_amount)
+
 
 @dataclass(frozen=True)
 class HistorySummary:
-    conversions: int
+    transactions: int
     by_currency: list[CurrencyTotals]
 
 
 def summarize_history(history: QuerySet[ConversionHistory]) -> HistorySummary:
     """
-    Totals per currency given to customers. Profits are never added across
-    currencies: 100 INR + 5 EUR is not a meaningful number.
+    In, out and profit per currency for the given conversions. Amounts are
+    never added across currencies: 100 INR + 5 EUR is not a meaningful number.
     """
-    rows = (
-        history.order_by()  # drop the default ordering, or it would split the groups
-        .values("to_currency")
-        .annotate(
-            conversions=Count("id"),
-            market_amount=Sum("converted_amount"),
-            amount_given=Sum("amount_given"),
+    history = history.order_by()  # drop the default ordering, or it would split the groups
+    received = {
+        row["from_currency"]: row
+        for row in history.values("from_currency").annotate(n=Count("id"), total=Sum("amount"))
+    }
+    given = {
+        row["to_currency"]: row
+        for row in history.values("to_currency").annotate(
+            n=Count("id"), total=Sum("amount_given"), market=Sum("converted_amount")
         )
-        .order_by("-conversions", "to_currency")
-    )
-    by_currency = [
-        CurrencyTotals(
-            currency=row["to_currency"],
-            conversions=row["conversions"],
-            market_amount=row["market_amount"],
-            amount_given=row["amount_given"],
-        )
-        for row in rows
-    ]
-    return HistorySummary(conversions=sum(t.conversions for t in by_currency), by_currency=by_currency)
+    }
+
+    by_currency = []
+    for code in received.keys() | given.keys():
+        totals = {"currency": code}
+        if code in received:
+            totals.update(transactions_in=received[code]["n"], amount_received=received[code]["total"])
+        if code in given:
+            row = given[code]
+            totals.update(transactions_out=row["n"], amount_given=row["total"], market_amount=row["market"])
+        by_currency.append(CurrencyTotals(**totals))
+    # Busiest currencies first.
+    by_currency.sort(key=lambda t: (-(t.transactions_in + t.transactions_out), t.currency))
+
+    return HistorySummary(transactions=sum(t.transactions_out for t in by_currency), by_currency=by_currency)
 
 
 # ===========================================================================

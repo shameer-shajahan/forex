@@ -10,7 +10,7 @@ import Pagination from '../components/Pagination.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useCurrencies } from '../hooks/useCurrencies.js'
 import { api } from '../services/api.js'
-import { formatAmount, formatCount, formatDate, todayISO } from '../utils/format.js'
+import { formatAmount, formatCount, formatDate, formatMargin, todayISO } from '../utils/format.js'
 
 const PAGE_SIZE = 10
 const NO_FILTERS = { fromCurrency: '', toCurrency: '', dateFrom: '', dateTo: '' }
@@ -27,42 +27,56 @@ function periodLabel({ dateFrom, dateTo }) {
   return 'All time'
 }
 
-/** "141.18 INR · 1.39 EUR": totals stay per currency, never added together. */
-function TotalsList({ totals, field, neutral = false }) {
+/** A dash for "nothing in this direction", read out as "none". */
+function Dash() {
   return (
-    <ul className={neutral ? 'totals-list is-neutral' : 'totals-list'}>
-      {totals.map((row) => (
-        <li key={row.currency}>
-          {formatAmount(row[field])} <span>{row.currency}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="visually-hidden">none</span>
+    </>
   )
 }
 
-/** Count, office profit and cash given for every conversion that matches the filters. */
+/**
+ * In, out, profit and margin per currency for every transaction that matches
+ * the filters (all pages). Amounts are never added across currencies.
+ */
 function PeriodSummary({ filters, summary }) {
-  const conversions = summary.conversions
+  const count = summary.transactions
   return (
     <div className="history-summary">
       <p className="history-summary-title">
-        <strong>{periodLabel(filters)}</strong> · {formatCount(conversions)}{' '}
-        {conversions === 1 ? 'conversion' : 'conversions'}
+        <strong>{periodLabel(filters)}</strong> · {formatCount(count)} {count === 1 ? 'transaction' : 'transactions'}
       </p>
-      <dl>
-        <div>
-          <dt>Office profit</dt>
-          <dd>
-            <TotalsList totals={summary.by_currency} field="profit" />
-          </dd>
-        </div>
-        <div>
-          <dt>Given to customers</dt>
-          <dd>
-            <TotalsList totals={summary.by_currency} field="amount_given" neutral />
-          </dd>
-        </div>
-      </dl>
+      <div className="table-scroll">
+        <table className="data-table summary-table">
+          <caption className="visually-hidden">Cash in, cash out and profit per currency</caption>
+          <thead>
+            <tr>
+              <th scope="col">Currency</th>
+              <th scope="col" className="numeric">In (received)</th>
+              <th scope="col" className="numeric">Out (given)</th>
+              <th scope="col" className="numeric">Profit</th>
+              <th scope="col" className="numeric">Margin</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.by_currency.map((row) => (
+              <tr key={row.currency}>
+                <th scope="row">{row.currency}</th>
+                <td className="numeric">{row.transactions_in ? formatAmount(row.amount_received) : <Dash />}</td>
+                <td className="numeric">{row.transactions_out ? formatAmount(row.amount_given) : <Dash />}</td>
+                <td className={row.transactions_out ? 'numeric profit' : 'numeric'}>
+                  {row.transactions_out ? formatAmount(row.profit) : <Dash />}
+                </td>
+                <td className="numeric">
+                  {row.profit_margin_percent == null ? <Dash /> : formatMargin(row.profit_margin_percent)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -122,7 +136,7 @@ export default function History() {
     <>
       <Header
         title="History"
-        description="Every conversion, newest first, with what the customer was given and what the office kept."
+        description="Every transaction, newest first: what came in, what you gave out, the profit and its margin."
       />
 
       <div className="filter-row filter-row-history" role="search" aria-label="Filter conversions">

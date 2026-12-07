@@ -21,11 +21,13 @@ def set_margin(percent):
     OfficeSettings.objects.update_or_create(pk=1, defaults={"margin_percent": Decimal(percent)})
 
 
-def make_record(to_currency="INR", converted="100.00", given="98.50", margin="1.50", created_at=None):
+def make_record(
+    to_currency="INR", converted="100.00", given="98.50", margin="1.50", created_at=None, from_currency="USD", amount="10"
+):
     record = ConversionHistory.objects.create(
-        from_currency="USD",
+        from_currency=from_currency,
         to_currency=to_currency,
-        amount=Decimal("10"),
+        amount=Decimal(amount),
         exchange_rate=Decimal("10"),
         converted_amount=Decimal(converted),
         amount_given=Decimal(given),
@@ -116,24 +118,40 @@ class HistoryFilterServiceTests(TestCase):
         found = services.filter_history(date_from=date(2026, 12, 1), date_to=date(2026, 12, 3), tz=utc)
         self.assertEqual(sorted(found.values_list("id", flat=True)), [records[0].id, records[1].id])
 
-    def test_summary_is_per_currency(self):
-        make_record("INR", "9312.28", "9172.60")
-        make_record("INR", "100.00", "98.50")
-        make_record("EUR", "92.40", "91.01")
+    def test_summary_tracks_in_out_and_profit_per_currency(self):
+        make_record("INR", "9312.28", "9172.60", amount="100")  # customer brings 100 USD, gets INR
+        make_record("INR", "100.00", "98.50", amount="1.07")
+        make_record("EUR", "92.40", "91.01", amount="100")
+        make_record("USD", "54.30", "53.49", from_currency="INR", amount="4500")  # INR in, USD out
 
         summary = services.summarize_history(ConversionHistory.objects.all())
 
-        self.assertEqual(summary.conversions, 3)
-        inr, eur = summary.by_currency
-        self.assertEqual((inr.currency, inr.conversions), ("INR", 2))
-        self.assertEqual(inr.market_amount, Decimal("9412.28"))
-        self.assertEqual(inr.amount_given, Decimal("9271.10"))
-        self.assertEqual(inr.profit, Decimal("141.18"))
-        self.assertEqual((eur.currency, eur.profit), ("EUR", Decimal("1.39")))
+        self.assertEqual(summary.transactions, 4)
+        usd, inr, eur = summary.by_currency  # busiest currency first
+        self.assertEqual(
+            (usd.currency, usd.transactions_in, usd.amount_received, usd.transactions_out, usd.amount_given, usd.profit),
+            ("USD", 3, Decimal("201.07"), 1, Decimal("53.49"), Decimal("0.81")),
+        )
+        self.assertEqual(usd.profit_margin_percent, Decimal("1.49"))  # 0.81 of 54.30
+        self.assertEqual(
+            (inr.currency, inr.transactions_in, inr.amount_received, inr.transactions_out, inr.amount_given, inr.profit),
+            ("INR", 1, Decimal("4500.00"), 2, Decimal("9271.10"), Decimal("141.18")),
+        )
+        self.assertEqual(
+            (eur.currency, eur.transactions_in, eur.amount_received, eur.transactions_out, eur.amount_given, eur.profit),
+            ("EUR", 0, Decimal("0"), 1, Decimal("91.01"), Decimal("1.39")),
+        )
+        self.assertEqual(inr.profit_margin_percent, Decimal("1.50"))  # 141.18 of 9412.28
+
+    def test_profit_margin_needs_something_given(self):
+        make_record("INR", amount="100")
+        totals = {t.currency: t for t in services.summarize_history(ConversionHistory.objects.all()).by_currency}
+        self.assertEqual((totals["USD"].transactions_out, totals["USD"].profit_margin_percent), (0, None))
+        self.assertEqual(totals["INR"].profit_margin_percent, Decimal("1.50"))  # 1.50 of 100.00
 
     def test_summary_of_nothing(self):
         summary = services.summarize_history(ConversionHistory.objects.none())
-        self.assertEqual((summary.conversions, summary.by_currency), (0, []))
+        self.assertEqual((summary.transactions, summary.by_currency), (0, []))
 
 
 class OfficeSettingsApiTests(ApiTestCase):
@@ -196,12 +214,16 @@ class HistoryDateFilterApiTests(ApiTestCase):
         body = self.history(date_from="2026-12-06", date_to="2026-12-06", tz="UTC").json()
 
         self.assertEqual([row["id"] for row in body["results"]], [self.dec6_late.id, self.dec6_early.id])
-        self.assertEqual(body["summary"]["conversions"], 2)
+        self.assertEqual(body["summary"]["transactions"], 2)
         self.assertEqual(
             body["summary"]["by_currency"],
             [
-                {"currency": "EUR", "conversions": 1, "market_amount": "50.00", "amount_given": "49.25", "profit": "0.75"},
-                {"currency": "INR", "conversions": 1, "market_amount": "200.00", "amount_given": "197.00", "profit": "3.00"},
+                {"currency": "USD", "transactions_in": 2, "amount_received": "20.00",
+                 "transactions_out": 0, "amount_given": "0.00", "profit": "0.00", "profit_margin_percent": None},
+                {"currency": "EUR", "transactions_in": 0, "amount_received": "0.00",
+                 "transactions_out": 1, "amount_given": "49.25", "profit": "0.75", "profit_margin_percent": "1.50"},
+                {"currency": "INR", "transactions_in": 0, "amount_received": "0.00",
+                 "transactions_out": 1, "amount_given": "197.00", "profit": "3.00", "profit_margin_percent": "1.50"},
             ],
         )
 
@@ -215,7 +237,7 @@ class HistoryDateFilterApiTests(ApiTestCase):
 
         self.assertEqual(len(body["results"]), 1)
         self.assertEqual(body["count"], 3)
-        self.assertEqual(body["summary"]["conversions"], 3)
+        self.assertEqual(body["summary"]["transactions"], 3)
 
     def test_dates_combine_with_currency_filters(self):
         body = self.history(to_currency="inr", date_to="2026-12-05", tz="UTC").json()
