@@ -33,14 +33,19 @@ const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 })
 
+// Shown instead of "NaN" when the server did not send a value (for
+// example, a moment during a deploy when the website is newer than the API).
+const MISSING = '—'
+const isMissing = (value) => value === null || value === undefined || value === ''
+
 /** "1234.5" -> "1,234.50" */
 export function formatAmount(value) {
-  return amountFormat.format(value)
+  return isMissing(value) ? MISSING : amountFormat.format(value)
 }
 
 /** "0.2722940776038121" -> "0.27229408" ; "6344001" -> "6,344,001" */
 export function formatRate(value) {
-  return rateFormat.format(value)
+  return isMissing(value) ? MISSING : rateFormat.format(value)
 }
 
 export function formatCount(value) {
@@ -55,7 +60,7 @@ export function formatPercent(value) {
 
 /** Office margin: "1.50" -> "1.5%", "0.00" -> "0%" */
 export function formatMargin(value) {
-  return `${marginFormat.format(value)}%`
+  return isMissing(value) ? MISSING : `${marginFormat.format(value)}%`
 }
 
 /** -1, 0 or 1 for a decimal string such as "-0.04" */

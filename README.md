@@ -1,6 +1,6 @@
 # FXConvert
 
-**Live:** https://frontend-chi-lake-99.vercel.app
+**Live:** https://zydwell.vercel.app
 
 A full-stack Forex currency converter and market dashboard:
 a **Django REST Framework + PostgreSQL** backend, a **React (Vite)** frontend,

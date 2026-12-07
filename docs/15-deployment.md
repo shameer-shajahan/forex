@@ -1,6 +1,6 @@
 # Phase 15 — Deployment: Vercel + Render + Neon
 
-**Live app:** https://frontend-chi-lake-99.vercel.app
+**Live app:** https://zydwell.vercel.app (the first address, https://frontend-chi-lake-99.vercel.app, redirects there)
 **API:** https://fxconvert-api.onrender.com/api/health/
 
 ---
@@ -8,7 +8,7 @@
 ## 1. How the pieces connect
 
 ```
-Browser ──► Vercel  (frontend-chi-lake-99.vercel.app)
+Browser ──► Vercel  (zydwell.vercel.app)
               ├─ /, /history, /convert, …  →  the React app (index.html)
               └─ /api/…  ──proxy──►  Render  (fxconvert-api.onrender.com, Ohio)
                                        ├─ Neon PostgreSQL (AWS us-east-2, Ohio)
@@ -122,7 +122,7 @@ with the title and description from the `og:` and `twitter:` tags in
 | Task | How |
 |---|---|
 | Change the picture | Edit `frontend/og-card/og-card.html`, re-render it with the Chrome command at the top of that file |
-| Move to a new domain | Replace `https://frontend-chi-lake-99.vercel.app` in `frontend/index.html` (sharing sites need full addresses) |
+| Move to a new domain | Replace `https://zydwell.vercel.app` in `frontend/index.html` (sharing sites need full addresses) |
 | An old preview keeps showing | Sites cache previews. Refresh Facebook's with the [Sharing Debugger](https://developers.facebook.com/tools/debug/) and LinkedIn's with the [Post Inspector](https://www.linkedin.com/post-inspector/); WhatsApp shows the new card for links sent after the change |
 
 ---
