@@ -10,20 +10,23 @@ period.
 ## 1. How the numbers are calculated
 
 ```
-market amount  = amount × market rate                     (rounded to 2 decimals)
-amount given   = amount × market rate × (100 − margin) / 100   (rounded once, half-up)
-office profit  = market amount − amount given
-office rate    = market rate × (100 − margin) / 100
+market amount = amount × market rate                          (rounded to 2 decimals)
+amount given  = market amount − margin % of the market amount (rounded to 2 decimals, half-up)
+profit        = market amount − amount given
+office rate   = market rate × (100 − margin) / 100
 ```
 
-Example, margin 1.5%, a customer changes 100 USD to INR at 93.1228:
+The margin is taken from the market amount **as shown** (already rounded),
+so every number can be checked with a calculator.
+
+Example, margin 2%, a customer changes 100 USD to INR at 93.122823:
 
 | | |
 |---|---|
 | Market amount | 9,312.28 INR |
-| **Give the customer** | **9,172.60 INR** |
-| Office profit | 139.68 INR |
-| Office rate | 1 USD = 91.725958 INR |
+| 2% of the market amount | 186.2456 INR |
+| **Give the customer** | **9,126.03 INR** (9,312.28 − 186.2456, rounded) |
+| Profit | 186.25 INR (9,312.28 − 9,126.03) |
 
 All of this happens in Django with `Decimal` (`apps/converter/money.py`:
 `amount_to_give`, `office_rate`). The amount given can never be more than the

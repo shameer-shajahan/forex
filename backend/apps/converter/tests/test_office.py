@@ -41,26 +41,31 @@ def make_record(
 
 class MarginArithmeticTests(SimpleTestCase):
     def test_amount_to_give(self):
-        # 100 USD at 93.1228 INR: market 9312.28, minus 1.5% = 9172.5958 -> 9172.60
-        self.assertEqual(money.amount_to_give(Decimal("100"), Decimal("93.1228"), Decimal("1.5")), Decimal("9172.60"))
+        # Market 9312.28 INR minus 1.5% of it (139.6842) = 9172.5958 -> 9172.60
+        self.assertEqual(money.amount_to_give(Decimal("9312.28"), Decimal("1.5")), Decimal("9172.60"))
+
+    def test_two_percent_rule_matches_a_calculator(self):
+        # 100 USD at 93.122823: market amount 9312.2823 is shown as 9312.28.
+        market = money.convert_amount(Decimal("100"), Decimal("93.122823"))
+        given = money.amount_to_give(market, Decimal("2"))
+
+        self.assertEqual(market, Decimal("9312.28"))
+        self.assertEqual(given, Decimal("9126.03"))  # 9312.28 - 2% of 9312.28 (186.2456)
+        self.assertEqual(market - given, Decimal("186.25"))  # profit = market - given
 
     def test_no_margin_gives_the_market_amount(self):
-        for amount, rate in [("100", "93.1228"), ("0.01", "0.5"), ("1.00", "2.675"), ("1000000", "0.00000015763")]:
-            with self.subTest(amount=amount, rate=rate):
-                self.assertEqual(
-                    money.amount_to_give(Decimal(amount), Decimal(rate), Decimal("0")),
-                    money.convert_amount(Decimal(amount), Decimal(rate)),
-                )
+        for market in ["0.01", "367.25", "9312.28", "6344001000000000.00"]:
+            with self.subTest(market=market):
+                self.assertEqual(money.amount_to_give(Decimal(market), Decimal("0")), Decimal(market))
 
-    def test_rounds_half_up_once_from_the_exact_value(self):
-        # 10 x 1.0 x 0.9995 = 9.995 -> 10.00 (half up), not 9.99
-        self.assertEqual(money.amount_to_give(Decimal("10"), Decimal("1"), Decimal("0.05")), Decimal("10.00"))
+    def test_rounds_half_up(self):
+        # 10.00 - 0.05% = 9.995 -> 10.00 (half up), not 9.99
+        self.assertEqual(money.amount_to_give(Decimal("10.00"), Decimal("0.05")), Decimal("10.00"))
 
     def test_never_more_than_the_market_amount(self):
-        for margin in ["0", "0.01", "1.5", "12.34", "50"]:
+        for margin in ["0", "0.01", "1.5", "2", "12.34", "50"]:
             with self.subTest(margin=margin):
-                given = money.amount_to_give(Decimal("333.33"), Decimal("3.6725"), Decimal(margin))
-                self.assertLessEqual(given, money.convert_amount(Decimal("333.33"), Decimal("3.6725")))
+                self.assertLessEqual(money.amount_to_give(Decimal("1224.15"), Decimal(margin)), Decimal("1224.15"))
 
     def test_office_rate(self):
         self.assertEqual(money.office_rate(Decimal("93.1228"), Decimal("1.5")), Decimal("91.725958"))
@@ -83,6 +88,16 @@ class ConvertWithMarginTests(TestCase):
         record = services.convert_currency("USD", "AED", Decimal("100"), client=StubClient(rate="3.6725"))
         self.assertEqual(record.amount_given, record.converted_amount)
         self.assertEqual(record.profit, Decimal("0"))
+
+    def test_two_percent_margin(self):
+        set_margin("2")
+
+        record = services.convert_currency("USD", "INR", Decimal("100"), client=StubClient(rate="93.122823"))
+
+        self.assertEqual(
+            (record.converted_amount, record.amount_given, record.profit),
+            (Decimal("9312.28"), Decimal("9126.03"), Decimal("186.25")),
+        )
 
     def test_changing_the_margin_does_not_change_earlier_conversions(self):
         set_margin("1.50")

@@ -200,14 +200,16 @@ def convert_currency(from_currency: str, to_currency: str, amount: Decimal, clie
     """
     quote = get_exchange_rate(from_currency, to_currency, client)
     margin = OfficeSettings.load().margin_percent
+    market_amount = money.convert_amount(amount, quote.exchange_rate)
     record = ConversionHistory(
         from_currency=from_currency,
         to_currency=to_currency,
         amount=amount,
         exchange_rate=quote.exchange_rate,
-        converted_amount=money.convert_amount(amount, quote.exchange_rate),
+        converted_amount=market_amount,
         margin_percent=margin,
-        amount_given=money.amount_to_give(amount, quote.exchange_rate, margin),
+        # given = market amount - margin % of the market amount; profit = market - given
+        amount_given=money.amount_to_give(market_amount, margin),
         rate_date=quote.rate_date,
     )
     record.full_clean()  # model validation: last line of defence before the DB constraints
